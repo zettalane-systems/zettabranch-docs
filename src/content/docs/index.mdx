@@ -1,0 +1,54 @@
+---
+title: Zettabranch Documentation
+description: Branchable Postgres in your own cloud — instant copy-on-write branches, wake-on-query, and a real object cold tier.
+template: splash
+hero:
+  tagline: An isolated, production-like Postgres branch for every pull request, preview, and coding agent — in your own cloud, from one terraform run.
+  actions:
+    - text: Get Started
+      link: /docs/getting-started/
+      icon: right-arrow
+    - text: Overview
+      link: /docs/overview/
+      icon: right-arrow
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## What is Zettabranch
+
+Zettabranch gives an organization a branchable Postgres platform inside its own cloud
+account. Branches are instant, copy-on-write clones of a database — spin one up for a
+pull request or an AI agent, work in isolation, then throw it away. Idle branches sleep
+and wake automatically on the next query, and a real object cold tier moves them off NVMe
+to cloud object storage.
+
+<CardGrid>
+	<Card title="Instant branches" icon="git-branch">
+		Fork a full Postgres database in seconds as a copy-on-write clone. It shares storage with its parent until written to.
+	</Card>
+	<Card title="Wake on query" icon="rocket">
+		Idle branches sleep; the first connection wakes them. One stable connection string per branch, awake or asleep.
+	</Card>
+	<Card title="Object cold tier" icon="seti:db">
+		Idle branches evacuate local NVMe to S3, GCS, or Azure Blob and rehydrate on demand — object-storage prices for databases nobody is using.
+	</Card>
+	<Card title="In your cloud" icon="approve-check">
+		Vanilla Postgres on the MayaScale storage engine, deployed by one terraform run into your account. Your data never leaves it.
+	</Card>
+</CardGrid>
+
+## Start Here
+
+<CardGrid>
+	<Card title="Overview" icon="open-book">
+		Architecture, core concepts, and the hot/cold branch lifecycle. [Read the overview](/docs/overview/).
+	</Card>
+	<Card title="Getting Started" icon="laptop">
+		Deploy the platform with one command, then create and fork your first branch. [Get started](/docs/getting-started/).
+	</Card>
+	<Card title="zettab CLI" icon="seti:powershell">
+		The command-line client for terminals, CI, and agents. [CLI reference](/docs/cli/).
+	</Card>
+</CardGrid>

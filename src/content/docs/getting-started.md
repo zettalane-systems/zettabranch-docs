@@ -21,7 +21,14 @@ the right one.
 
 ## Step 1: Deploy
 
-Pick your cloud. This is the free Community Edition; add `--marketplace` for high
+Get the deployer:
+
+```bash title="Clone the repo"
+git clone https://github.com/zettalane-systems/zettabranch
+cd zettabranch
+```
+
+Then pick your cloud. This is the free Community Edition; add `--marketplace` for high
 availability.
 
 ```bash title="AWS"
@@ -97,8 +104,13 @@ so later commands need no flags. See the [CLI Reference](/docs/cli/) to build th
 
 ```bash title="First project and branch"
 zettab project create mydb
+zettab login --project mydb        # make it the default for the commands below
 zettab create branch main
 ```
+
+The deploy logs the CLI in without a project, since none exists yet. Setting a default
+once is what lets the rest of these commands run bare — otherwise every command needs
+`-p mydb`.
 
 A new branch is **hot** by default — live on NVMe. `create branch` returns as soon as the
 branch is provisioning.
@@ -123,6 +135,24 @@ zettab create branch debug --from mydb-main --at @2026-07-28T12:00:00Z
 `--from` takes the full parent branch ID (`mydb-main`), which is what `zettab branch tree`
 prints. Short names like `pr-1234` are for the new branch you are creating.
 :::
+
+## The console
+
+Everything above is also visible in the web console — the branch tree, each branch's tier
+and phase, its connection string, and the fork, hibernate and delete actions.
+
+![The Zettabranch console showing a project with a base branch and two forks, each hot on
+NVMe, with the selected branch's storage, compute, fork point and connection string](../../assets/console-branches.png)
+
+The console runs on the client host, on the private address the deploy printed
+(`http://<client-ip>:30099`). Reach it from your machine with an SSH tunnel:
+
+```bash title="Tunnel to the console"
+ssh -L 9099:localhost:30099 <ssh-user>@<client-public-ip>
+```
+
+Then open **http://localhost:9099** and paste the admin token when it asks for it. The
+token is kept in your browser, so you are only asked once.
 
 ## Step 5: Connect
 

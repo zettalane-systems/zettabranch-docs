@@ -18,12 +18,14 @@ share the same underlying data until they diverge.
   inside your own account. Your data never leaves it, and every branch is ordinary Postgres
   — nothing proprietary to migrate onto or off of.
 - **Optimized compute.** Active branches run on inexpensive, ephemeral local-NVMe instances
-  — even a single node — instead of large, durable, always-on storage. Because idle branches
-  hibernate to the object tier, the compute instance only has to carry what's actually in
-  use, and a hibernated branch survives even if that ephemeral instance goes away.
-- **Optimized storage.** Idle branches move to cheap cloud object storage (S3, GCS, or Azure)
-  and come back on demand. You pay object-storage prices for the branches nobody is using, so
-  keeping hundreds of them around costs almost nothing.
+  — even a single node — instead of large, durable, always-on storage. An idle branch turns
+  its Postgres off and costs nothing to run, so the instance only carries the branches
+  actually in use.
+- **Optimized storage.** A branch on the cold tier keeps a copy on cloud object storage (S3,
+  GCS, or Azure) as it goes. Evacuating it — before a node goes down, or whenever you want
+  the NVMe back — releases the local copy and leaves it at object-storage prices, so keeping
+  hundreds of idle branches around costs almost nothing. They come back on demand, and an
+  evacuated branch survives even if that ephemeral instance goes away.
 - **Safe by construction for agents.** Give a coding agent its own branch and let it run
   wild — migrations, deletes, bad queries. It's an isolated copy; production is never in
   reach. When the agent is done, delete the branch.

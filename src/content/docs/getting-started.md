@@ -226,9 +226,11 @@ zettab branch rm pr-1234
 provisioned buckets (`-b`), and when it exists it becomes the **default**, so branches are
 durable without anyone choosing a tier.
 
-On a hot-only deployment you can still ask for cold per branch with
-`zettab create branch dev1 --cold`, but it only works if the cold StorageClass exists —
-without buckets there is no cold pool to twin against.
+You do not pick a tier per branch. The deployment sets one default for every project, so
+on a cold deployment every branch gets its object twin at creation without asking. The
+`--cold` flag on `zettab create branch` only names the cold StorageClass explicitly, which
+is already the default there — and on a hot-only deployment that StorageClass does not
+exist, so the branch would never provision.
 
 ## Next Steps
 

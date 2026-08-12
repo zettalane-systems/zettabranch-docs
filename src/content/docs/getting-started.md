@@ -167,16 +167,37 @@ psql "$DATABASE_URL" -c 'select now();'
 The connection string is stable — it keeps working across sleep and wake, so CI and agents
 can hold one URL per branch.
 
-## Step 6: Park Idle Branches on the Cold Tier
+## Step 6: Park Idle Branches
 
-When you are done with a branch for a while, hibernate it to free its NVMe. It moves to the
-object pool; the next query wakes it back:
+When you are done with a branch for a while, hibernate it. That turns its Postgres off and
+leaves the data where it is, so the next query brings it straight back:
 
 ```bash title="Hibernate and wake"
-zettab hibernate pr-1234     # evacuate to the object pool
+zettab hibernate pr-1234     # compute off, data stays on NVMe
 zettab branch url pr-1234    # the next connection wakes it
-zettab rehydrate pr-1234     # promote fully back to hot NVMe
 ```
+
+Sleep has two depths, and in normal use you only ask for the first:
+
+| | what it does | what waking costs |
+|---|---|---|
+| **park** — `hibernate` | compute off, the branch keeps its NVMe copy | seconds |
+| **evacuate** — `drain` | releases the NVMe copy; the data lives on the object pool | the wake serves from object storage until you `rehydrate` |
+
+Evacuating happens when you drain a node — before shutting it down, say — not on a timer.
+Until then a parked branch still holds its NVMe, and that is the trade that keeps waking
+fast.
+
+```bash title="Freeing NVMe before a node goes down"
+zettab drain                 # evacuate parked branches to the object pool
+zettab rehydrate pr-1234     # promote an object-backed branch back to hot NVMe
+```
+
+:::note[Needs the cold tier]
+Evacuating requires a cold object pool — a deployment created with `-b`, on a licence that
+carries replication. Without one, `hibernate` still parks the branch and `drain` leaves it
+on NVMe, because there is nowhere else for the data to go.
+:::
 
 When a branch is no longer needed, delete it — this tears down both its Postgres and its
 storage:
@@ -193,6 +214,21 @@ zettab branch rm pr-1234
   CloudNativePG, the ZettaLane CSI driver, and the REST API plus live console.
 - Object storage buckets for the cold tier (with cloud-appropriate auth — IAM role on AWS,
   HMAC on GCP, managed identity on Azure).
+
+### The two StorageClasses
+
+| StorageClass | pool | branches on it |
+|---|---|---|
+| `cnpg-mayascale` | hot NVMe only | park on `hibernate`, and stay on NVMe — there is nowhere to evacuate to |
+| `cnpg-mayascale-cold` | hot NVMe, with an object twin | park the same way, and can be evacuated to object by `drain` |
+
+`cnpg-mayascale` is always created. `cnpg-mayascale-cold` is created only when the deploy
+provisioned buckets (`-b`), and when it exists it becomes the **default**, so branches are
+durable without anyone choosing a tier.
+
+On a hot-only deployment you can still ask for cold per branch with
+`zettab create branch dev1 --cold`, but it only works if the cold StorageClass exists —
+without buckets there is no cold pool to twin against.
 
 ## Next Steps
 

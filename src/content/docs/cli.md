@@ -56,10 +56,11 @@ output in CI and agents.
 | `branch checkout <branch>` | Set the current branch for commands that omit the arg |
 | `branch rm <branch> [-r]` | Delete a branch (tears down compute and storage); `-r` also deletes its forks |
 | `version [branch] --label <v>` | Cut a version (snapshot) — the fork point for children |
-| `revert [branch] --to <v>` | Restore a branch in place to a version |
-| `hibernate [branch]` | Park a branch on the object pool (frees NVMe) |
+| `revert [branch] --to <v>` | Restore a branch in place to a version (hot branches only) |
+| `hibernate [branch]` | Park a branch: compute off, data stays on NVMe |
 | `wake [branch]` | Wake a hibernated branch |
-| `rehydrate [branch]` | Promote a woken, object-backed branch fully back to hot NVMe |
+| `drain` | Evacuate parked branches to the object pool, freeing their NVMe |
+| `rehydrate [branch]` | Promote an object-backed branch fully back to hot NVMe |
 | `token create --projects <a,b>` | Mint a project-scoped token (shown once) |
 
 Commands that take an optional `[branch]` fall back to the branch set with
@@ -189,17 +190,35 @@ Restore a branch in place to one of its versions.
 zettab revert main --to v1
 ```
 
-## hibernate / wake / rehydrate
+:::caution[Not available on cold branches]
+A branch on `cnpg-mayascale-cold` refuses `revert`, because reverting leaves its object
+twin pointing at the volume it replaced. Fork the version instead — you get the same
+content on a new branch, and the original is left alone:
 
-Move a branch through the cold tier. `hibernate` evacuates a branch to the object pool and
-frees its NVMe; the next query (or `wake`) brings it back online as an object-backed clone;
-`rehydrate` promotes it fully back to hot NVMe.
-
-```bash title="Cold-tier lifecycle"
-zettab hibernate pr-1234     # evacuate to the object pool
-zettab wake pr-1234          # bring back online (also automatic on the next query)
-zettab rehydrate pr-1234     # promote fully back to hot NVMe
+```bash frame="none"
+zettab create branch main-v1 --from mydb-main --at v1
 ```
+:::
+
+## hibernate / wake / drain / rehydrate
+
+`hibernate` **parks** a branch: compute off, data still on NVMe, so the next query (or
+`wake`) has it back in seconds. Nothing is evacuated on a timer.
+
+`drain` is the deep step, for taking a node out of service: it evacuates parked branches
+to the object pool and frees their NVMe. A branch woken from there serves as an
+object-backed clone until `rehydrate` promotes it back to hot NVMe.
+
+```bash title="Sleep, and the deeper sleep"
+zettab hibernate pr-1234     # park: compute off, data stays on NVMe
+zettab wake pr-1234          # back in seconds (also automatic on the next query)
+
+zettab drain                 # before a node goes down: evacuate to the object pool
+zettab rehydrate pr-1234     # promote an object-backed branch back to hot NVMe
+```
+
+`drain` and `rehydrate` need a cold pool, so they apply to branches on
+`cnpg-mayascale-cold`. On `cnpg-mayascale` a parked branch simply stays on NVMe.
 
 ## token create
 

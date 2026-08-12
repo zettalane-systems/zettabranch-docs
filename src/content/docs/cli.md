@@ -49,7 +49,7 @@ output in CI and agents.
 |---------|-------------|
 | `login` | Save API endpoint, token, and default project to `~/.config/zettab` |
 | `project create <name>` | Create a project (the root of a branch tree) |
-| `create branch <name>` | Create a base branch (hot by default) |
+| `create branch <name>` | Create a base branch on the deployment's default StorageClass |
 | `create branch <name> --from <parent> --at <version\|@time>` | Fork a branch (instant copy-on-write) |
 | `branch tree` | List branches with parent, state, phase, and versions |
 | `branch url [branch]` | Print the psql connection URL (wakes the branch if asleep) |
@@ -78,8 +78,10 @@ zettab project create mydb --display "My Database" --tier standard
 
 ## create branch
 
-Create a base branch, or fork one from a parent. New branches are **hot** (on local NVMe)
-by default.
+Create a base branch, or fork one from a parent. A new branch lands on the deployment's
+default StorageClass — `cnpg-mayascale-cold` if the deploy provisioned object buckets,
+`cnpg-mayascale` otherwise. Either way it is live on local NVMe; the cold one also gets an
+object twin, so a drain can free its NVMe later.
 
 ```bash title="Base branch"
 zettab create branch main
@@ -103,12 +105,29 @@ zettab create branch debug --from mydb-main --at @2026-07-28T12:00:00Z
 | `--from <id>` | Parent branch ID to fork from (e.g. `mydb-main`) | — |
 | `--at <v\|@time>` | Fork point: a version label, or `@<RFC3339 time>` | — |
 | `--size <GiB>` | Volume size | `4` |
-| `--cold` | Create on the cold StorageClass instead of hot | off |
+| `--cold` | Force `cnpg-mayascale-cold` — rarely needed, see below | off |
 
 :::note
 `--from` takes the full parent ID (`mydb-main`) as printed by `branch tree`. The positional
 name is the new branch you are creating.
 :::
+
+### When to use `--cold`
+
+Almost never. The tier is a property of the deployment, not of a branch: wherever a cold
+pool exists it is already the default, so every branch gets its object twin without
+asking, and `--cold` only restates that. Where no cold pool exists the class was never
+created, so the request is refused:
+
+```text frame="none"
+StorageClass cnpg-mayascale-cold does not exist on this deployment -- the cold
+StorageClass is created only when the deploy provisions object buckets (-b), on a
+licence that carries replication
+```
+
+It earns its keep in one case: a deployment that has a cold pool but whose default was
+deliberately pointed at `cnpg-mayascale`, where `--cold` is how an individual branch opts
+back in.
 
 ## branch tree
 
